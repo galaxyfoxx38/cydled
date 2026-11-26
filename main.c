@@ -59,38 +59,24 @@ static int netStart(void) {
     return 0;
 }
 
-/* pick one of the PSP's saved network connections */
+/* pick connection slot 1-5 directly (bypasses WPA2 plugin scan bug) */
 static int pickProfile(void) {
-    int ids[32];
-    char names[32][128];
-    int count = 0, sel = 0, i;
-
-    for (i = 1; i < 32; i++) {
-        netData data;
-        if (sceUtilityCheckNetParam(i) != 0) continue;
-        memset(&data, 0, sizeof(data));
-        sceUtilityGetNetParam(i, PSP_NETPARAM_NAME, &data);
-        ids[count] = i;
-        snprintf(names[count], sizeof(names[count]), "%s", data.asString);
-        count++;
-    }
-
+    int slot = 1;
     pspDebugScreenClear();
     while (running) {
         pspDebugScreenSetXY(0, 0);
-        print("Pick your CYD-LED connection\n");
-        print("UP/DOWN = move, X = connect, START = exit\n\n");
-        if (count == 0) print("No saved connections. Make one in Settings.\n");
-        for (i = 0; i < count; i++)
-            print("%c %-40.40s\n", i == sel ? '>' : ' ', names[i]);
+        print("Select your CYD-LED Connection Slot\n");
+        print("(Slot 1 = first connection in Network Settings)\n\n");
+        print("  > Connection Slot %d <\n\n", slot);
+        print("LEFT/RIGHT = change slot (1-5)\n");
+        print("X = connect, START = exit\n");
 
         unsigned int p = pressedButtons();
         if (p & PSP_CTRL_START) return -1;
-        if (count > 0) {
-            if (p & PSP_CTRL_UP)    sel = (sel + count - 1) % count;
-            if (p & PSP_CTRL_DOWN)  sel = (sel + 1) % count;
-            if (p & PSP_CTRL_CROSS) return ids[sel];
-        }
+        if (p & PSP_CTRL_LEFT)  slot = (slot == 1) ? 5 : slot - 1;
+        if (p & PSP_CTRL_RIGHT) slot = (slot == 5) ? 1 : slot + 1;
+        if (p & PSP_CTRL_CROSS) return slot;
+
         sceDisplayWaitVblankStart();
     }
     return -1;
@@ -108,7 +94,7 @@ static int wifiConnect(int profile) {
         if (r < 0) return r;
 
         pspDebugScreenSetXY(0, 0);
-        print("Connecting... state %d/4   \n", state);
+        print("Connecting to Slot %d... state %d/4   \n", profile, state);
         print("START = cancel\n");
 
         if (state == PSP_NET_APCTL_STATE_GOT_IP) return 0;
